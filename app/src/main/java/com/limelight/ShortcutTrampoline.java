@@ -50,6 +50,16 @@ public class ShortcutTrampoline extends AppCompatActivity {
     private NvApp app;
     private ArrayList<Intent> intentStack = new ArrayList<>();
 
+    /** 2026-11-14 "Video to phone": carry Game.EXTRA_VIDEO_START from our own intent onto the stream we start. */
+    private void tagVideo() {
+        if (!getIntent().getBooleanExtra(Game.EXTRA_VIDEO_START, false)) return;
+        for (Intent i : intentStack) {
+            if (i.getComponent() != null && Game.class.getName().equals(i.getComponent().getClassName())) {
+                i.putExtra(Game.EXTRA_VIDEO_START, true);
+            }
+        }
+    }
+
     private int wakeHostTries = 10;
     private ComputerDetails computer;
     private SpinnerDialog blockingLoadSpinner;
@@ -152,7 +162,7 @@ public class ShortcutTrampoline extends AppCompatActivity {
                                                     finish();
 
                                                     // Now start the activities
-                                                    startActivities(intentStack.toArray(new Intent[]{}));
+                                                    tagVideo(); startActivities(intentStack.toArray(new Intent[]{}));
                                                 } else {
                                                     // Create the start intent immediately, so we can safely unbind the managerBinder
                                                     // below before we return.
@@ -167,7 +177,7 @@ public class ShortcutTrampoline extends AppCompatActivity {
                                                             finish();
 
                                                             // Now start the activities
-                                                            startActivities(intentStack.toArray(new Intent[]{}));
+                                                            tagVideo(); startActivities(intentStack.toArray(new Intent[]{}));
                                                         }
                                                     }, new Runnable() {
                                                         @Override
@@ -200,7 +210,7 @@ public class ShortcutTrampoline extends AppCompatActivity {
                                                 }
 
                                                 // Now start the activities
-                                                startActivities(intentStack.toArray(new Intent[]{}));
+                                                tagVideo(); startActivities(intentStack.toArray(new Intent[]{}));
                                             }
                                             
                                         }

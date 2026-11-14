@@ -545,3 +545,41 @@ menu calls. "Disconnect" = the real `disconnect()` (ends the stream), NOT the me
 `minimizeKioskToPip()` -- to confirm with the user.
 - 2026-10-28 (user): "Disconnect did put me in PiP, and Quit Session ends the stream" -> the panel's
   Disconnect = `minimizeKioskToPip()`, exactly like the menu's Disconnect (NOT `disconnect()`).
+
+## 2026-11-14 — "Video to phone" button (user: "a shortcut that does the whole dance")
+- Stream-control notification row 3: one wide toggle. On: server_cmd "Pixel: Video Landscape" (comrade
+  ~/bin/stream-video-landscape on: landscape head + playing video window moved onto it fullscreen), force landscape,
+  relaunch with EXTRA_PIP_ON_CONNECT + EXTRA_VIDEO_MODE -> connectionStarted enters the docked PiP (800 ms). Already
+  landscape = no reconnect, just the host command + PiP. Off: "Pixel: Video Back", portrait, no PiP.
+- rotateScreen() now goes through rotateTo(toLandscape, cmd, pipAfter, video). Installed temporarily via
+  blazer-sysapp-update (not promoted to the ROM ledger).
+
+## 2026-11-14 (cont.) — redesigned to ATTACH to the Dell Landscape Apollo stream, comrade drives the fullscreen
+
+User redirected the whole-dance idea: don't tear down / restart the Pixel stream. Instead the phone JOINS the
+existing "Apollo Dell Landscape" instance (uuid a59864fb-…, supports multiple concurrent viewers) and only the
+desktop-side fullscreen + the phone-side PiP are automated.
+
+- **Entry points (phone):** (1) long-press the Diana icon → "Video to phone" shortcut (VideoToPhoneActivity,
+  NoDisplay); (2) a client-side tile **"▶ Video to phone"** injected into the Dell Landscape app list
+  (AppView.VIDEO_TILE_ID, shown only for DELL_LANDSCAPE_UUID) → Game.startVideoMode; (3) the in-stream
+  row-3 notification button. All call `Game.startVideoMode()` → rotate to landscape (USER_ROTATION 90),
+  relaunch into the Dell Landscape "Desktop" app with EXTRA_VIDEO_START.
+- **comrade does the work on join (user: "make the amd do the work when the pixel joins"):**
+  `~/bin/dell-pixel-watch` (systemd user unit `dell-pixel-watch.service`) polls the instance web API
+  `/api/clients/list` every 2 s; when the client named **"Pixel Diana"** flips connected it runs
+  `~/bin/stream-video-landscape dell-on` (move the PLAYING video window onto the Dell landscape head
+  Virtual-4-1 + YouTube/i3 fullscreen), and `dell-off` when it leaves. No phone→comrade command needed.
+  Apollo web UI is a **cookie login** (`/api/login`, comrade/1312), NOT basic auth — see homelab memory
+  reference_apollo_instance_pairing. The phone-side relay `script:video-to-dell on/off` still fires too
+  (harmless/idempotent).
+- **Auto-PiP on ANY Dell join (user: "drop me into pip after like 5 sec so the decoder has set"):**
+  connectionStarted schedules `minimizeKioskToPip()` 5 s (DELL_PIP_SETTLE_MS) after connect when the host
+  UUID is DELL_LANDSCAPE_UUID or DELL_PORTRAIT_UUID — ONE-SHOT on connect only, never on a
+  fullscreen/stash/unfullscreen transition. The EXTRA_VIDEO_START path also releases the orientation lock
+  after the PiP so the phone returns to portrait while the PiP keeps the landscape picture.
+- Game is singleTask → a plain startActivity hits the OLD instance; startVideoMode uses `pendingRelaunch`
+  (started from onDestroy, NEW_TASK, +300 ms) + a 250 ms disconnect so the relaunch lands on a fresh task.
+- The old v1 Pixel-output path (`stream-video-landscape on/off` + server_cmds "Pixel: Video Landscape/Back")
+  is kept but superseded by the dell-on/dell-off path.
+- Installed via blazer-sysapp-update (temporary, not promoted to the ROM ledger).

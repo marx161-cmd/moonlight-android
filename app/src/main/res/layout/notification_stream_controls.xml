@@ -24,4 +24,11 @@
         <Button android:id="@+id/sc_fetch" style="@style/IslandButton" android:text="Fetch clip"/>
         <Button android:id="@+id/sc_rotate" style="@style/IslandButton" android:text="Rotate"/>
     </LinearLayout>
+    <!-- 2026-11-14: one wide toggle, landscape + desktop video on this output + PiP (Game.toggleVideoToPhone) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <Button android:id="@+id/sc_video" style="@style/IslandButton" android:text="\u25B6 Video to phone"/>
+    </LinearLayout>
 </LinearLayout>

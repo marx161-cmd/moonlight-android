@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2026-11-14: long-press Diana -> "Video to phone" (VideoToPhoneActivity) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="video_to_phone"
+        android:enabled="true"
+        android:icon="@drawable/app_icon"
+        android:shortcutShortLabel="@string/video_to_phone"
+        android:shortcutLongLabel="@string/video_to_phone">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.termux.diana.root.noir"
+            android:targetClass="com.limelight.VideoToPhoneActivity" />
+    </shortcut>
+</shortcuts>

@@ -192,6 +192,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private int displayHeight;
     private int currentOrientation;
     private boolean releaseOrientationLockOnConnect;
+    private boolean pipOnConnect, videoMode, videoStart;
 
     public NvConnection conn;
     private com.limelight.ui.AnchorDragGestureRecognizer anchorDragRecognizer;
@@ -279,6 +280,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public static final String EXTRA_SERVER_COMMANDS = "ServerCommands";
     public static final String EXTRA_DISPLAY_ID = "DisplayID";
     public static final String EXTRA_RELEASE_ORIENTATION_LOCK = "ReleaseOrientationLock";
+    // 2026-11-14 "video to phone" (scope.md): carried across the rotate relaunch
+    public static final String EXTRA_PIP_ON_CONNECT = "PipOnConnect", EXTRA_VIDEO_MODE = "VideoMode";
+    /** set by VideoToPhoneActivity -> ShortcutTrampoline: a fresh landscape stream that runs "Pixel: Video Landscape"
+     * once connected (server commands need a connection), then enters PiP. */
+    public static final String EXTRA_VIDEO_START = "VideoStart";
+    /** rotateTo(): the next stream, started from onDestroy once this one is really gone. Game is singleTask: a
+     * startActivity() while it still exists only reached the OLD instance, which then finished (2026-11-14). */
+    private static Intent pendingRelaunch;
 
     public static final String CLIPBOARD_IDENTIFIER = "ArtemisStreaming";
 
@@ -589,6 +598,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         vDisplay = Game.this.getIntent().getBooleanExtra(EXTRA_VDISPLAY, false);
         serverCommands = Game.this.getIntent().getStringArrayListExtra(EXTRA_SERVER_COMMANDS);
         releaseOrientationLockOnConnect = Game.this.getIntent().getBooleanExtra(EXTRA_RELEASE_ORIENTATION_LOCK, false);
+        pipOnConnect = Game.this.getIntent().getBooleanExtra(EXTRA_PIP_ON_CONNECT, false);
+        videoMode = Game.this.getIntent().getBooleanExtra(EXTRA_VIDEO_MODE, false);
+        videoStart = Game.this.getIntent().getBooleanExtra(EXTRA_VIDEO_START, false);
         boolean appSupportsHdr = Game.this.getIntent().getBooleanExtra(EXTRA_APP_HDR, false);
         byte[] derCertData = Game.this.getIntent().getByteArrayExtra(EXTRA_SERVER_CERT);
 
@@ -1076,7 +1088,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private static final int STREAM_CTRL_ID = 0x5d01;
     private static Game streamCtrlOwner;
     private static final int[] STREAM_CTRL_VIEWS = {R.id.sc_controller, R.id.sc_special, R.id.sc_hud,
-            R.id.sc_disconnect, R.id.sc_spacer, R.id.sc_upload, R.id.sc_fetch, R.id.sc_rotate};
+            R.id.sc_disconnect, R.id.sc_spacer, R.id.sc_upload, R.id.sc_fetch, R.id.sc_rotate, R.id.sc_video};
     private static final int SC_ON = 0xFF7CFFB2, SC_OFF = 0xFFE6E6E6;
 
     private void onStreamControl(int cmd) {
@@ -1089,6 +1101,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             case 5: sendClipboard(true); break;
             case 6: getClipboard(0); break;
             case 7: rotateScreen(); return;               // relaunches Game; the new one re-posts
+            case 8: toggleVideoToPhone(); return;         // 2026-11-14: landscape + desktop video on this output + PiP
             default: return;
         }
         postStreamControls();                             // toggles: show the new state
@@ -1106,6 +1119,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         v.setTextColor(R.id.sc_special, keyBoardController != null && keyBoardController.shown ? SC_ON : SC_OFF);
         v.setTextColor(R.id.sc_hud, prefConfig.enablePerfOverlay ? SC_ON : SC_OFF);
         v.setTextColor(R.id.sc_spacer, prefConfig.suppressImeSpacer ? SC_OFF : SC_ON);   // on = the host spacer works
+        v.setTextViewText(R.id.sc_video, videoMode ? "\u25C0 Video back" : "\u25B6 Video to phone");
+        v.setTextColor(R.id.sc_video, videoMode ? SC_ON : SC_OFF);
         return v;
     }
 
@@ -1185,7 +1200,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     /** Shared writer into Cybersyn's ingest FIFO -- same mechanism as SpectreBoard's
      * CybersynFifo.kt / the cybersyn-send wrapper, same file, same shared UID 1000. */
-    private void publishCybersynFifo(String topic, String payload) {
+    private void publishCybersynFifo(String topic, String payload) { publishFifo(topic, payload); }
+
+    static void publishFifo(String topic, String payload) {
         new Thread(() -> {
             try {
                 // O_RDWR so open() never blocks even while Cybersyn's reader is respawning
@@ -1985,6 +2002,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         stopGyroMouse();
         cancelStreamControls();
         super.onDestroy();
+
+        if (pendingRelaunch != null) {                   // rotateTo(): the new stream, now that this one is gone
+            final Intent next = new Intent(pendingRelaunch).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            pendingRelaunch = null;
+            final android.content.Context app = getApplicationContext();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> app.startActivity(next), 300);
+        }
 
         instance = null;
         timerHandler.removeCallbacksAndMessages(null);
@@ -4228,6 +4252,29 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     releaseSystemOrientationLock();
                 }
                 updatePipAutoEnter();
+                // 2026-11-14 (user: auto-PiP ~5 s after JOINING a Dell stream so the decoder has settled and
+                // won't crash/stop -- only on connect, never on a fullscreen/stash/unfullscreen transition).
+                String connUuid = Game.this.getIntent().getStringExtra(EXTRA_PC_UUID);
+                boolean isDell = DELL_LANDSCAPE_UUID.equalsIgnoreCase(connUuid)
+                        || DELL_PORTRAIT_UUID.equalsIgnoreCase(connUuid);
+                final int DELL_PIP_SETTLE_MS = 5000;
+                if (videoStart) {                         // "Video to phone": the Dell landscape stream, then PiP
+                    videoStart = false;
+                    pipOnConnect = false;
+                    videoMode = true;
+                    releaseOrientationLockOnConnect = false;
+                    postStreamControls();
+                    timerHandler.postDelayed(() -> {
+                        minimizeKioskToPip();
+                        forceSystemOrientation(false);         // the PiP keeps the landscape picture; the phone
+                        releaseSystemOrientationLock();        // itself goes back to portrait / auto-rotate
+                    }, DELL_PIP_SETTLE_MS);
+                } else if (pipOnConnect) {                // "video to phone": straight into the docked PiP
+                    pipOnConnect = false;
+                    timerHandler.postDelayed(Game.this::minimizeKioskToPip, DELL_PIP_SETTLE_MS);
+                } else if (isDell) {                      // plain join of a Dell stream: settle, then drop into PiP
+                    timerHandler.postDelayed(Game.this::minimizeKioskToPip, DELL_PIP_SETTLE_MS);
+                }
 
                 // Hide the mouse cursor now after a short delay.
                 // Doing it before dismissing the spinner seems to be undone
@@ -4587,9 +4634,71 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
      */
     public void rotateScreen() {
         final boolean toLandscape = currentOrientation != Configuration.ORIENTATION_LANDSCAPE;
+        rotateTo(toLandscape, toLandscape ? "Pixel: Pixel Hi Landscape" : "Pixel: Pixel Hi", false, videoMode && toLandscape);
+    }
 
+    /** "Video to phone" (2026-11-14, scope.md; user: "a shortcut that does the whole dance"): comrade's
+     * stream-video-landscape (server_cmd) turns this output landscape and moves the playing video onto it fullscreen,
+     * then the stream reconnects landscape and drops into the docked PiP. Second press = everything back, portrait. */
+    private boolean sendServerCmdByName(String name) {
+        int i = serverCommands == null ? -1 : serverCommands.indexOf(name);
+        if (i < 0) { LimeLog.warning("server cmd \"" + name + "\" not found in serverCommands"); return false; }
+        sendExecServerCmd(i);
+        return true;
+    }
+
+    /** VideoToPhoneActivity: toggle on the running stream (if any). */
+    static boolean toggleVideoOnRunningStream() {
+        final Game g = instance;
+        if (g == null || !g.connected) return false;
+        g.runOnUiThread(g::toggleVideoToPhone);
+        return true;
+    }
+
+    // "Video to phone" v2 (2026-11-14, user: "do video mode and have it attach to the landscape dell"): the phone joins
+    // the Apollo Dell Landscape stream (Apollo serves several viewers at once; the Dells keep theirs), comrade puts the
+    // playing video fullscreen on that head (relay script video-to-dell, works without any stream), then PiP.
+    static final String DELL_LANDSCAPE_UUID = "a59864fb-a1fa-4c1a-b45b-833b171afea0", DELL_LANDSCAPE_APP = "Desktop";
+    static final String DELL_PORTRAIT_UUID = "1ef1f977-2c5f-40d7-ba7f-c23b906a96c5";
+
+    void toggleVideoToPhone() {
+        if (videoMode) {                                  // back: video out of fullscreen, rotation free, stream ends
+            publishCybersynFifo("cybersyn/comrade/action", "script:video-to-dell off");
+            videoMode = false;
+            releaseSystemOrientationLock();
+            disconnect();
+        } else {
+            startVideoMode(this);
+        }
+    }
+
+    /** From anywhere (VideoToPhoneActivity, the stream-control button): no stream needed beforehand. */
+    static void startVideoMode(android.content.Context ctx) {
+        publishFifo("cybersyn/comrade/action", "script:video-to-dell on");
+        try {
+            android.provider.Settings.System.putInt(ctx.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 0);
+            android.provider.Settings.System.putInt(ctx.getContentResolver(), Settings.System.USER_ROTATION, Surface.ROTATION_90);
+        } catch (SecurityException e) {
+            LimeLog.warning("startVideoMode: WRITE_SETTINGS denied: " + e.getMessage());
+        }
+        Intent i = new Intent(ctx, ShortcutTrampoline.class)
+                .putExtra(AppView.UUID_EXTRA, DELL_LANDSCAPE_UUID)
+                .putExtra(EXTRA_APP_NAME, DELL_LANDSCAPE_APP)
+                .putExtra(EXTRA_VIDEO_START, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Game running = instance;
+        if (running != null) {                            // singleTask: replace the open stream via onDestroy
+            pendingRelaunch = i;
+            running.runOnUiThread(running::disconnect);
+        } else {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> ctx.startActivity(i), 250);   // let the rotation land
+        }
+    }
+
+    boolean isVideoMode() { return videoMode; }
+
+    private void rotateTo(final boolean toLandscape, String targetCmdName, boolean pipAfter, boolean video) {
         if (serverCommands != null) {
-            String targetCmdName = toLandscape ? "Pixel: Pixel Hi Landscape" : "Pixel: Pixel Hi";
             int cmdIndex = serverCommands.indexOf(targetCmdName);
             if (cmdIndex >= 0) {
                 sendExecServerCmd(cmdIndex);
@@ -4598,17 +4707,25 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
         }
 
+        if (toLandscape == (currentOrientation == Configuration.ORIENTATION_LANDSCAPE)) {
+            // already in that orientation: the host side is enough, no reconnect
+            videoMode = video;
+            postStreamControls();
+            if (pipAfter) timerHandler.postDelayed(this::minimizeKioskToPip, 1200);   // let the window move first
+            return;
+        }
+
         forceSystemOrientation(toLandscape);
 
         final Intent relaunch = new Intent(getIntent());
         relaunch.putExtra(EXTRA_RELEASE_ORIENTATION_LOCK, true);
+        relaunch.putExtra(EXTRA_PIP_ON_CONNECT, pipAfter);
+        relaunch.putExtra(EXTRA_VIDEO_MODE, video);
 
         // Give the display service a beat to actually apply the forced
         // rotation before the new Activity reads Configuration.orientation.
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            startActivity(relaunch);
-            disconnect();
-        }, 250);
+        pendingRelaunch = relaunch;                      // started from onDestroy (see pendingRelaunch)
+        new Handler(Looper.getMainLooper()).postDelayed(this::disconnect, 250);
     }
 
     /** Force the physical device's own display rotation (not just this

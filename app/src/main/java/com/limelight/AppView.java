@@ -58,6 +58,8 @@ import org.xmlpull.v1.XmlPullParserException;
 public class AppView extends AppCompatActivity implements AdapterFragmentCallbacks {
     private AppGridAdapter appGridAdapter;
     private String uuidString;
+    // 2026-11-14 (user: "we need to connect to dell landscape"): client-side tile in the Dell Landscape app list = Game.startVideoMode
+    static final int VIDEO_TILE_ID = 0x7FFF0717;
     private ShortcutHelper shortcutHelper;
 
     private ComputerDetails computer;
@@ -448,6 +450,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         AppObject selectedApp = (AppObject) appGridAdapter.getItem(info.position);
 
         menu.setHeaderTitle(selectedApp.app.getAppName());
+        if (selectedApp.app.getAppId() == VIDEO_TILE_ID) return;
 
         if (lastRunningAppId == 0) {
             if (prefConfig.useVirtualDisplay) {
@@ -698,11 +701,19 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
                     }
                 }
 
+                if (Game.DELL_LANDSCAPE_UUID.equalsIgnoreCase(uuidString)) {
+                    boolean has = false;
+                    for (int k = 0; k < appGridAdapter.getCount(); k++)
+                        if (((AppObject) appGridAdapter.getItem(k)).app.getAppId() == VIDEO_TILE_ID) { has = true; break; }
+                    if (!has) { appGridAdapter.addApp(new AppObject(new NvApp("\u25B6 Video to phone", null, VIDEO_TILE_ID, false))); updated = true; }
+                }
+
                 // Next handle app removals
                 int i = 0;
                 while (i < appGridAdapter.getCount()) {
                     boolean foundExistingApp = false;
                     AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
+                    if (existingApp.app.getAppId() == VIDEO_TILE_ID) { i++; continue; }
 
                     // Check if this app is in the latest list
                     for (NvApp app : appList) {
@@ -748,6 +759,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
             public void onItemClick(AdapterView<?> arg0, View arg1, int pos,
                                     long id) {
                 AppObject app = (AppObject) appGridAdapter.getItem(pos);
+                if (app.app.getAppId() == VIDEO_TILE_ID) { Game.startVideoMode(getApplicationContext()); return; }
 
                 // Only open the context menu if something is running, otherwise start it
                 if (lastRunningAppId != 0) {
