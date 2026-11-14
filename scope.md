@@ -590,3 +590,19 @@ auto-rotate never flipped Diana into the landscape Dell stream. onCreate now, wh
 DELL_LANDSCAPE_UUID, sets currentOrientation = LANDSCAPE and `setRequestedOrientation(USER_LANDSCAPE)` — an
 activity-level request that overrides the user rotation lock. Independent of the EXTRA_VIDEO_START path (which also
 sets USER_ROTATION 90 system-wide); the 5 s auto-PiP and the return-to-portrait after PiP are unaffected.
+
+## 2026-11-14 (cont.) — black-screen fix: match res + orientation + codec to the shared Dell output
+Joining the Dell Landscape instance black-screened the Pixel (and flickered the Dell monitor, which is itself a
+Moonlight client — comintern, i5-9500 Coffee Lake / UHD 630). Three mismatches, all keyed on DELL_LANDSCAPE_UUID in
+Game.onCreate:
+- **Resolution:** the phone requested its native portrait 1280x2856, resizing the shared 1920x1080 output (Dell
+  flicker) and leaving the host override and the phone's decoder disagreeing. Fix: `prefConfig.width/height = 1920/1080`.
+- **Orientation/invert:** the phone starts portrait, so autoInvertVideoResolution inverted the decoder to 1080x1920
+  while the host sent 1920x1080 landscape -> black. Fix: force `currentOrientation = LANDSCAPE` before the portrait
+  check so there's no invert (plus the setRequestedOrientation(USER_LANDSCAPE) force added earlier).
+- **Codec:** `video_format=forceav1` + HDR made the host encode AV1 10-bit; the Pixel black-screened on it and the
+  Coffee Lake Dell has NO AV1 hw decode (vainfo: HEVC Main/Main10, H264, VP9 only — AV1 absent). Fix: drop the AV1 +
+  H265_MAIN10 bits from supportedVideoFormats for this host so the host picks HEVC 8-bit (hw-decodable on both;
+  confirmed `hevc_vaapi` 8-bit in the instance log). Per-client, so the comrade portrait stream keeps AV1.
+Host side: Pixel Diana client pinned `display_mode = 1920x1080x60` and granted perm 118693632 on the dell-landscape
+instance only (reference_apollo_instance_pairing). Verified working by the user ("Bingo").

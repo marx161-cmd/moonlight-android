@@ -373,6 +373,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
+        // 2026-11-14 (black-screen fix): the Dell Landscape instance is a SHARED landscape output (1920x1080). The
+        // phone otherwise requests its native portrait res (1280x2856), which both resizes/flickers the shared Dell
+        // output AND leaves the phone's decoder configured for portrait while the host sends landscape -> black.
+        // Request the Dell's own 1920x1080 so client and host agree.
+        if (DELL_LANDSCAPE_UUID.equalsIgnoreCase(getIntent().getStringExtra(EXTRA_PC_UUID))) {
+            prefConfig.width = 1920;
+            prefConfig.height = 1080;
+        }
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         if (prefConfig.fullScreen) {
@@ -443,6 +451,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             if (prefConfig.autoOrientation) {
                 currentOrientation = getResources().getConfiguration().orientation;
             } else {
+                currentOrientation = Configuration.ORIENTATION_LANDSCAPE;
+            }
+
+            // 2026-11-14 (black-screen fix): the Dell Landscape output is landscape, but the phone starts portrait, so
+            // autoInvertVideoResolution would invert the decoder res (1920x1080 -> 1080x1920) and never match the
+            // host's landscape frames. Pin landscape for this host so the decoder is configured 1920x1080.
+            if (DELL_LANDSCAPE_UUID.equalsIgnoreCase(getIntent().getStringExtra(EXTRA_PC_UUID))) {
                 currentOrientation = Configuration.ORIENTATION_LANDSCAPE;
             }
 
@@ -769,6 +784,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             if (willStreamHdr && decoderRenderer.isAv1Main10Supported()) {
                 supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_AV1_MAIN10;
             }
+        }
+
+        // 2026-11-14: the Dell Landscape output is shared with the Coffee Lake Dell appliance (i5-9500 / UHD 630:
+        // HEVC Main/Main10 QuickSync, NO AV1 hw decode), and AV1 10-bit black-screened the Pixel here. Force HEVC
+        // 8-bit for this host by dropping the AV1 + 10-bit bits so the host picks H.265 -- hw-decodable on both.
+        if (DELL_LANDSCAPE_UUID.equalsIgnoreCase(getIntent().getStringExtra(EXTRA_PC_UUID))) {
+            supportedVideoFormats &= ~(MoonBridge.VIDEO_FORMAT_AV1_MAIN8 | MoonBridge.VIDEO_FORMAT_AV1_MAIN10
+                    | MoonBridge.VIDEO_FORMAT_H265_MAIN10);
         }
 
         int gamepadMask = ControllerHandler.getAttachedControllerMask(this);
