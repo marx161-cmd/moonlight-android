@@ -583,3 +583,10 @@ desktop-side fullscreen + the phone-side PiP are automated.
 - The old v1 Pixel-output path (`stream-video-landscape on/off` + server_cmds "Pixel: Video Landscape/Back")
   is kept but superseded by the dell-on/dell-off path.
 - Installed via blazer-sysapp-update (temporary, not promoted to the ROM ledger).
+
+## 2026-11-14 (cont.) — force the phone to landscape when joining the Dell Landscape host
+User: "we need to force landscape for the dell on the pixel side". The home launcher is portrait-locked, so system
+auto-rotate never flipped Diana into the landscape Dell stream. onCreate now, when the connecting host is
+DELL_LANDSCAPE_UUID, sets currentOrientation = LANDSCAPE and `setRequestedOrientation(USER_LANDSCAPE)` — an
+activity-level request that overrides the user rotation lock. Independent of the EXTRA_VIDEO_START path (which also
+sets USER_ROTATION 90 system-wide); the 5 s auto-PiP and the return-to-portrait after PiP are unaffected.

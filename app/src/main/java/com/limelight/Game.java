@@ -601,6 +601,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         pipOnConnect = Game.this.getIntent().getBooleanExtra(EXTRA_PIP_ON_CONNECT, false);
         videoMode = Game.this.getIntent().getBooleanExtra(EXTRA_VIDEO_MODE, false);
         videoStart = Game.this.getIntent().getBooleanExtra(EXTRA_VIDEO_START, false);
+        // 2026-11-14 (user: "force landscape for the dell on the pixel side"): the home launcher is portrait-locked,
+        // so system auto-rotate won't flip us into the Dell Landscape stream. Force the activity itself to landscape
+        // (setRequestedOrientation overrides the user rotation lock); the PiP/return-to-portrait dance still works.
+        String connPcUuid = Game.this.getIntent().getStringExtra(EXTRA_PC_UUID);
+        if (DELL_LANDSCAPE_UUID.equalsIgnoreCase(connPcUuid)) {
+            currentOrientation = Configuration.ORIENTATION_LANDSCAPE;
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE);
+        }
         boolean appSupportsHdr = Game.this.getIntent().getBooleanExtra(EXTRA_APP_HDR, false);
         byte[] derCertData = Game.this.getIntent().getByteArrayExtra(EXTRA_SERVER_CERT);
 
