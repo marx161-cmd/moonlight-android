@@ -2144,10 +2144,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         runRootShell(
                 "echo performance > /sys/class/devfreq/codec_3p_freq/governor 2>/dev/null || true; "
                 + "settings put global policy_control \"immersive.full=" + getPackageName() + "\"; "
-                // 2026-10-28 (user): the shade may come down on a SECOND pull (first swipe = the
-                // immersive bars peek, second = shade) -- so statusbar-expansion is no longer
-                // disabled. Home/recents stay blocked; heads-up peeks and the QS panel too.
-                + "cmd statusbar send-disable-flag home recents notification-peek quick-settings");
+                // 2026-11-27 (user): kiosk should only block HOME + RECENTS. The quick-settings and
+                // notification-peek flags were removed so the QS panel and heads-up notifications work
+                // while streaming; statusbar-expansion was already allowed (shade opens on a pull).
+                + "cmd statusbar send-disable-flag home recents");
         setPowerHomeRelayEnabled(true);
     }
 

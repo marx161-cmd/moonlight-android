@@ -606,3 +606,29 @@ Game.onCreate:
   confirmed `hevc_vaapi` 8-bit in the instance log). Per-client, so the comrade portrait stream keeps AV1.
 Host side: Pixel Diana client pinned `display_mode = 1920x1080x60` and granted perm 118693632 on the dell-landscape
 instance only (reference_apollo_instance_pairing). Verified working by the user ("Bingo").
+
+## 2026-11-27 — kiosk loosened: only Home + Recents blocked (QS and heads-up back)
+
+User: "It should basically only block the home gesture and the back gestures... so the overlay works and I also
+can use my quick settings." Back was already fine (never suppressed by kiosk: `onBackPressed()` ->
+`switchWorkspace()` via `enableBackMenu`), so the only change is the disable-flag list in `engageKiosk()`:
+
+```
+cmd statusbar send-disable-flag home recents
+```
+
+`quick-settings` and `notification-peek` were dropped (they had been there since the 2026-08-30 kiosk work).
+`statusbar-expansion` was already removed 2026-10-28. Verified live over a comrade Desktop stream: the shade opens
+and the full QS tile grid renders + works; the Diana stream-control notification still posts in the shade. Home and
+Recents stay blocked by these two flags, by `policy_control immersive.full=com.termux.diana.root.noir` plus the
+crDroid quickstep kiosk patch, and by `PowerHomeRelayTrigger`.
+
+Note: the kiosk command list cannot hide another app's overlay window (`TYPE_APPLICATION_OVERLAY` always draws above
+activities), so this change did not address the edge-dock flicker; that turned out to be a Lawnchair-side bug
+(trigger bursts from Columbus quick-tap + stacked EdgeDock windows) and is recorded in
+`~/homelab/docs-consolidated/60-pixel-blazer.md` (2026-11-27 block).
+
+Installed as a temporary `/data` overlay with `blazer-sysapp-update install com.termux.diana.root.noir
+app/build/outputs/apk/root/release/app-root-arm64-v8a-release.apk` on 2026-11-27 09:21:15. **Not promoted** — the
+APPS_MANIFEST row still points at the 2026-11-04 build (229e0f96), so a future OTA would ship the old kiosk flags
+unless this is promoted first.
