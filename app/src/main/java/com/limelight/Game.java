@@ -5106,8 +5106,38 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (!prefConfig.enableCommitText || conn == null) {
             return false;
         }
-        enqueueCommitText(text.toString());
+        String s = text.toString();
+        // 2026-12-14: long commits (SpectreBoard clipboard entries, dictation) went
+        // through the host's per-key typing, which dropped/scrambled characters and
+        // turned line breaks into Enter. Put them on the host clipboard and paste.
+        if (httpConn != null && (s.length() > PASTE_VIA_CLIPBOARD_MIN || s.indexOf('\n') >= 0)) {
+            pasteViaHostClipboard(s);
+            return true;
+        }
+        enqueueCommitText(s);
         return true;
+    }
+
+    private static final int PASTE_VIA_CLIPBOARD_MIN = 30;
+
+    private void pasteViaHostClipboard(String s) {
+        new Thread(() -> {
+            boolean ok;
+            try {
+                ok = httpConn.sendClipboard(s);
+            } catch (Exception e) {
+                LimeLog.warning("pasteViaHostClipboard: " + e);
+                ok = false;
+            }
+            final boolean pasted = ok;
+            runOnUiThread(() -> {
+                if (pasted) {
+                    sendKeys(new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_V});
+                } else {
+                    enqueueCommitText(s);
+                }
+            });
+        }).start();
     }
 
     @Override
