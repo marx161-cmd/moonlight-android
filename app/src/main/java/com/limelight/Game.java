@@ -381,6 +381,26 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             prefConfig.width = 1920;
             prefConfig.height = 1080;
         }
+        // 2026-12-24 (owner: "patch diana then pls"): on comrade's Pixel instance ask for the size comrade wants
+        // (the wallpaper shader's canvas: 1280x2856 or 1080x2410), so the host encodes that size and this phone scales
+        // it to its screen. Host side head + per-client override follow the same value (~/bin/pixel-stream-fit).
+        // <= PixelStreamSize.TIMEOUT_MS, any failure keeps the saved resolution.
+        String pcUuid = getIntent().getStringExtra(EXTRA_PC_UUID);
+        String pcHost = getIntent().getStringExtra(EXTRA_HOST);
+        if (PixelStreamSize.PIXEL_HOST_UUID.equalsIgnoreCase(pcUuid) && pcHost != null) {
+            long t0 = System.currentTimeMillis();
+            int[] wanted = PixelStreamSize.fetchBounded(PixelStreamSize.urlFor(pcHost), PixelStreamSize.TIMEOUT_MS);
+            long dt = System.currentTimeMillis() - t0;
+            if (wanted != null) {
+                LimeLog.info("PixelStreamSize: host wants " + wanted[0] + "x" + wanted[1] + " (saved "
+                        + prefConfig.width + "x" + prefConfig.height + ", " + dt + " ms)");
+                prefConfig.width = wanted[0];
+                prefConfig.height = wanted[1];
+            } else {
+                LimeLog.info("PixelStreamSize: no answer in " + dt + " ms, keeping saved "
+                        + prefConfig.width + "x" + prefConfig.height);
+            }
+        }
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         if (prefConfig.fullScreen) {

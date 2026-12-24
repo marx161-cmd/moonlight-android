@@ -632,3 +632,16 @@ Installed as a temporary `/data` overlay with `blazer-sysapp-update install com.
 app/build/outputs/apk/root/release/app-root-arm64-v8a-release.apk` on 2026-11-27 09:21:15. **Not promoted** — the
 APPS_MANIFEST row still points at the 2026-11-04 build (229e0f96), so a future OTA would ship the old kiosk flags
 unless this is promoted first.
+
+## 2026-12-24 — stream size follows comrade's wallpaper shader (PixelStreamSize, v58 / 20.2.7)
+Owner: "can't we just adjust the stream to fit the shader that runs it" -> "patch diana then pls". Apollo encodes at
+the size the CLIENT announces (rtsp.cpp clientViewportWd/Ht); the per-client `display_mode` override only sets the
+host head, so Diana itself must ask for the size. `PixelStreamSize` (new, `com.limelight`): in `Game.onCreate`, only for
+the comrade Pixel instance (`PIXEL_HOST_UUID` = Apollo uniqueid EDEDD80A-...), GET
+`http://<host>:8791/pixel-stream-size` -> "WxHxFPS" (comrade `pixel-stream-size.service`, written by
+`~/bin/pixel-stream-fit`), on a worker thread waited <= 800 ms; valid answer -> prefConfig.width/height (landscape
+order, the auto-invert makes it portrait; fps stays Diana's own); any failure -> the saved setting, logged
+`PixelStreamSize: no answer in N ms, keeping saved ...`. Dell hosts untouched. Unit test `PixelStreamSizeTest` (7: both
+sizes, bad / 404 / refused / silent server cut at the limit). Gradle: versionCode 58, `dex { useLegacyPackaging = false }`
+(classes.dex stored); .so stay compressed on purpose (root manifest extractNativeLibs=true for libevdev_reader).
+No in-session auto-reconnect: after a size change the owner reconnects (his call: "a quick tap").

@@ -11,8 +11,8 @@ android {
         minSdk 21
         targetSdk 34
 
-        versionName "20.2.6"
-        versionCode = 57
+        versionName "20.2.7"
+        versionCode = 58
 
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes
         ndk.debugSymbolLevel = 'FULL'
@@ -91,6 +91,11 @@ android {
         resources {
             pickFirsts.add('META-INF/versions/9/OSGI-INF/MANIFEST.MF')
         }
+        // 2026-12-24 ROM-ready step: classes.dex stored uncompressed + aligned. The .so files stay compressed and
+        // extracted ON PURPOSE: the root flavor's manifest sets extractNativeLibs=true because EvdevCaptureProvider
+        // runs libevdev_reader.so as a binary from nativeLibraryDir (a jniLibs setting here would be overridden anyway).
+        // So the ROM's prebuilts-apk/Android.bp keeps skip_preprocessed_apk_checks for Diana.
+        dex { useLegacyPackaging = false }
     }
 
     signingConfigs {
