@@ -45,6 +45,7 @@ import android.view.Surface;
 
 public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements Choreographer.FrameCallback {
     private static final int MAX_INPUT_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_PICTURE_W = 3840, MAX_PICTURE_H = 2160;
 
     // Latency profile: favor minimal end-to-end delay over absolute smoothness.
     // Set true to enable a 'latest-only' fast path in the render loop.
@@ -550,8 +551,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         // Populate keys for adaptive playback
         if (adaptivePlayback) {
-            videoFormat.setInteger(MediaFormat.KEY_MAX_WIDTH, initialWidth);
-            videoFormat.setInteger(MediaFormat.KEY_MAX_HEIGHT, initialHeight);
+            // 2026-12-25 (v61): the phone's AV1 decoder ignores KEY_MAX_INPUT_SIZE and sizes its input buffer from
+            // the MAX picture size (width * height * 3 / 4, at least 2 MiB): 2764800 at 2560x1440 (April),
+            // 2097152 at 2410x1080 (since the stream follows the shader canvas, 12-24) -- too small for a 2.3 MB
+            // key frame of a grain wallpaper. Declaring a 4K maximum gives it 6.2 MB without touching the stream.
+            videoFormat.setInteger(MediaFormat.KEY_MAX_WIDTH, Math.max(initialWidth, MAX_PICTURE_W));
+            videoFormat.setInteger(MediaFormat.KEY_MAX_HEIGHT, Math.max(initialHeight, MAX_PICTURE_H));
         }
 
         // Android 7.0 adds color options to the MediaFormat

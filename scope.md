@@ -655,3 +655,14 @@ commit and not in the stash, and the current source did not set the key at all. 
 `MediaFormat.KEY_MAX_INPUT_SIZE` to 8 MiB (`MAX_INPUT_BYTES` in `MediaCodecDecoderRenderer.java`), committed this
 time. Installed with `blazer-sysapp-update install`. Open: owner's confirmation over a running stream with that
 wallpaper (look for `max-input-size=8388608` in Diana's "Configured format" log line); not yet staged for the OTA.
+
+## 2026-12-25 22:31 v61: the real cause of the input buffer crash, and the fix that holds
+
+v60's `KEY_MAX_INPUT_SIZE` did NOT hold: the owner's next crash log showed Configured `max-input-size=8388608` but
+Input `max-input-size=2097152`. The phone's AV1 decoder (c2.google.av1.decoder) ignores the key and sizes its input
+buffer from the MAX picture size: width * height * 3 / 4, at least 2 MiB (2764800 at 2560x1440 in April; 2097152 at
+2410x1080). The buffer shrank on 2026-12-24, when the phone stream began to follow the shader canvas
+(`pixel-stream-fit`, 1080x2410 for small canvases); at the old full size it was about 2.74 MB and a 2.3 MB key
+frame fitted. v61 declares `KEY_MAX_WIDTH` / `KEY_MAX_HEIGHT` of at least 3840 x 2160 (`MAX_PICTURE_W/H`).
+Measured on the phone at 22:31 over a running stream, 2410x1080 AV1: Input format `max-input-size=6266880`.
+Stream quality, size and bitrate untouched. Not yet staged for the OTA.
