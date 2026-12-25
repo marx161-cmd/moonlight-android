@@ -645,3 +645,13 @@ order, the auto-invert makes it portrait; fps stays Diana's own); any failure ->
 sizes, bad / 404 / refused / silent server cut at the limit). Gradle: versionCode 58, `dex { useLegacyPackaging = false }`
 (classes.dex stored); .so stay compressed on purpose (root manifest extractNativeLibs=true for libevdev_reader).
 No in-session auto-reconnect: after a size change the owner reconnects (his call: "a quick tap").
+
+## 2026-12-25 22:19 v60: input buffer for big key frames (the April fix was lost)
+
+Diana crashed four times (22:11-22:14) with `Decode unit length 2322688 too large for input buffer 2097152` while
+the desktop showed a fine-grain wallpaper (spoken_needles.mp) at 60 Mbps. The same crash was fixed on 2026-04-07
+(old overview: `KEY_MAX_INPUT_SIZE` forced to at least 3000000), but that patch was only ever local: it is in no
+commit and not in the stash, and the current source did not set the key at all. v60 sets
+`MediaFormat.KEY_MAX_INPUT_SIZE` to 8 MiB (`MAX_INPUT_BYTES` in `MediaCodecDecoderRenderer.java`), committed this
+time. Installed with `blazer-sysapp-update install`. Open: owner's confirmation over a running stream with that
+wallpaper (look for `max-input-size=8388608` in Diana's "Configured format" log line); not yet staged for the OTA.

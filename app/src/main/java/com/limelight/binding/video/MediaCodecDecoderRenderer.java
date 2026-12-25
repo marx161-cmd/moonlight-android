@@ -44,6 +44,8 @@ import android.view.Choreographer;
 import android.view.Surface;
 
 public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements Choreographer.FrameCallback {
+    private static final int MAX_INPUT_BYTES = 8 * 1024 * 1024;
+
     // Latency profile: favor minimal end-to-end delay over absolute smoothness.
     // Set true to enable a 'latest-only' fast path in the render loop.
     private boolean preferLowerDelays = false;
@@ -539,6 +541,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             videoFormat.setInteger(MediaFormat.KEY_FRAME_RATE, refreshRate);
         }
+
+        // 2026-12-25 (v60): room for big key frames. Fine noise over the whole picture (grain wallpapers) at 60 Mbps
+        // gives single frames over 2 MiB; the codec's own default input buffer here was 2097152 bytes and
+        // submitDecodeUnit throws on a larger unit ("Decode unit length ... too large for input buffer"), which
+        // kills the stream. Same fix as the lost local patch of 2026-04-07 (3000000), with more room.
+        videoFormat.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_BYTES);
 
         // Populate keys for adaptive playback
         if (adaptivePlayback) {
