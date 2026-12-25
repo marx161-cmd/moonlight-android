@@ -152,7 +152,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         }
     }
 
-    private void showSpecialKeysMenu() {
+    void showSpecialKeysMenu() {   // package-private: DianaShelf opens it too (2026-12-25)
         List<MenuOption> options = new ArrayList<>();
 
         if(!PreferenceConfiguration.readPreferences(game).disableDefaultExtraKeys){

@@ -1199,6 +1199,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     .setProgress(100, 100, false);
             nm.notify(STREAM_CTRL_ID, b.build());
             streamCtrlOwner = this;
+            DianaShelf.ownerChanged();                    // shelf shows the new state / the new owner
         } catch (Throwable t) {
             android.util.Log.w("StreamControls", "post failed", t);
         }
@@ -1209,6 +1210,31 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         streamCtrlOwner = null;
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm != null) nm.cancel(STREAM_CTRL_ID);
+        DianaShelf.ownerChanged();                        // shelf: no stream any more (or Rotate's new Game re-posts)
+    }
+
+    // ---- DIANA SHELF (2026-12-25, SHELF_STATE.md): the pull-out overlay calls the SAME code as the notification
+    // buttons (onStreamControl) and as GameMenu; these are only the doors into it, no new behaviour.
+    /** The Game that owns the stream controls right now, or null when no stream runs. */
+    static Game shelfOwner() { return streamCtrlOwner; }
+    /** Exactly what a tap on notification button [cmd] runs (0..8, see onStreamControl). */
+    void shelfStreamControl(int cmd) { onStreamControl(cmd); }
+    /** The on/off state the notification tints, per cmd (0 controller, 1 special keys, 2 HUD, 4 spacer, 8 video). */
+    boolean shelfToggleOn(int cmd) {
+        switch (cmd) {
+            case 0: return prefConfig != null && prefConfig.onscreenController && virtualController != null;
+            case 1: return keyBoardController != null && keyBoardController.shown;
+            case 2: return prefConfig != null && prefConfig.enablePerfOverlay;
+            case 4: return prefConfig != null && !prefConfig.suppressImeSpacer;
+            case 8: return videoMode;
+            default: return false;
+        }
+    }
+    /** GameMenu's "ALL" equivalent (today on vol-up while streaming, handleStreamVolumeKey). */
+    void shelfGatherHere() { publishCybersynFifo("cybersyn/comrade/action", "script:i3-gather-here"); }
+    /** GameMenu's own special-key list dialog (Esc, F11, Alt+F4, Win, the i3 keys, his imported shortcuts). */
+    void shelfSpecialKeysMenu() {
+        if (gameMenuCallbacks instanceof GameMenu) ((GameMenu) gameMenuCallbacks).showSpecialKeysMenu();
     }
 
     private Boolean lastPublishedKeyboardVisible = null;
