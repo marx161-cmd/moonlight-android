@@ -116,3 +116,9 @@ open shelf would follow it (it closes on Rotate anyway).
 - Phone: v59 is installed over v58; going back = build `pre-artemisd` with versionCode 60 and install that (no
   downgrade / uninstall-updates: see memory "No rollback of compressed-JNI system apps"). Or just revoke the overlay
   (`appops set com.termux.diana.root.noir SYSTEM_ALERT_WINDOW deny`): the shelf then never opens, all else is as v58.
+
+## 15:56 (2026-12-25) on the phone: owner confirmed
+- Diana vc 59 installed 14:42 (blazer-repack-privapp --privileged + blazer-sysapp-update), overlay allowed by appops.
+- Opened from the Lawnchair edge dock's shelf tile (swipe up; the dock itself now opens over a stream because Quick tap
+  sends a broadcast, Cybersyn 0.2.83). OWNER: "the strip works in diana": the shelf comes out over the running stream.
+- Not yet reported by him: each button's effect, kiosk mode after closing, the shelf with no stream running.
