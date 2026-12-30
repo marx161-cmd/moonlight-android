@@ -36,6 +36,8 @@ import com.limelight.binding.input.KeyboardTranslator;
 
 import java.util.ArrayList;
 
+import com.limelight.vm.VmActivity;
+
 /**
  * DIANA SHELF (2026-12-25, SHELF_STATE.md in the project root). A pull-out panel from the right edge, a real overlay
  * window (TYPE_APPLICATION_OVERLAY) owned by Diana, with normal buttons. The window part is a copy of ShaderEditor's
@@ -73,7 +75,7 @@ public final class DianaShelf {
     }
 
     /** From Game: the stream-control owner changed or its state changed (post / cancel of the notification). */
-    static void ownerChanged() {
+    public static void ownerChanged() {
         if (current != null) {
             current.main.post(current::rebuild);
         }
@@ -220,6 +222,17 @@ public final class DianaShelf {
             return;
         }
         content.removeAllViews();
+        // The Fedora VM's screen is in front: its controls, not those of a stream waiting in a small window
+        final VmActivity vm = VmActivity.front();
+        if (vm != null) {
+            live.setText("Fedora VM on this phone");
+            content.addView(section("fedora"));
+            content.addView(row("Disconnect", RED, false, () -> {
+                close();
+                vm.disconnect();
+            }));
+            return;
+        }
         final Game g = Game.shelfOwner();
         if (g == null || g.isFinishing()) {
             content.addView(label("no stream is running"));
