@@ -37,6 +37,11 @@ final class VmDisplay {
     }
 
     static void attach(ICrosvmAndroidDisplayService d, Surface s) throws RemoteException {
-        d.setSurface(s, false);
+        try {
+            d.setSurface(s, false);
+        } catch (IllegalArgumentException e) {
+            // Always happens and is harmless: the VM takes the surface out of the parcel, then cannot write it back
+            // into the reply ("inout"). By then it already draws into it. Google's Terminal app ignores this as well.
+        }
     }
 }

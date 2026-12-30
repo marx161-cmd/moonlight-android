@@ -23,6 +23,8 @@ import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.ui.AdapterFragment;
+import com.limelight.vm.LocalVm;
+import com.limelight.vm.VmActivity;
 import com.limelight.ui.AdapterFragmentCallbacks;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
@@ -281,6 +283,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         pcGridAdapter = new PcGridAdapter(this, PreferenceConfiguration.readPreferences(this));
 
         initializeViews();
+        updateComputer(LocalVm.details());
     }
 
     private void startComputerUpdates() {
@@ -397,6 +400,10 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
     @Override
     public void onCreateContextMenu(ContextMenu menu, View v, ContextMenuInfo menuInfo) {
+        // The Fedora VM is not a streaming host: no pairing, wake-up, delete ...
+        if (LocalVm.is(((ComputerObject) pcGridAdapter.getItem(((AdapterContextMenuInfo) menuInfo).position)).details)) {
+            return;
+        }
         stopComputerUpdates(false);
 
         // Call superclass
@@ -712,6 +719,10 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
     }
 
     private void doAppList(ComputerDetails computer, boolean newlyPaired, boolean showHiddenGames) {
+        if (LocalVm.is(computer)) {
+            startActivity(new Intent(this, VmActivity.class));
+            return;
+        }
         if (computer.state == ComputerDetails.State.OFFLINE) {
             Toast.makeText(PcView.this, getResources().getString(R.string.error_pc_offline), Toast.LENGTH_SHORT).show();
             return;

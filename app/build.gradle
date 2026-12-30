@@ -11,8 +11,8 @@ android {
         minSdk 21
         targetSdk 34
 
-        versionName "20.2.8"
-        versionCode = 61
+        versionName "20.2.9"
+        versionCode = 62
 
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes
         ndk.debugSymbolLevel = 'FULL'
@@ -172,17 +172,6 @@ android {
             minifyEnabled true
                         signingConfig signingConfigs.release
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-        }
-        // Test copy for our own Fedora VM (direct picture, no stream). Own package name, own code in src/fedora only.
-        fedora {
-            initWith release
-            applicationIdSuffix ".fedora"
-            resValue "string", "app_label", "Fedora"
-            resValue "string", "app_label_root", "Fedora"
-            resValue "string", "app_label_game", "Fedora"
-            minifyEnabled false
-            signingConfig signingConfigs.release
-            matchingFallbacks = ['release']
         }
     }
 
