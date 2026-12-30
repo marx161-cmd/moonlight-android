@@ -52,6 +52,8 @@ import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.SpinnerDialog;
 import com.limelight.utils.UiHelper;
+import com.limelight.vm.LocalVm;
+import com.limelight.vm.VmConnection;
 
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
@@ -195,6 +197,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean pipOnConnect, videoMode, videoStart;
 
     public NvConnection conn;
+    /** This "stream" is our own Fedora VM (com.limelight.vm): no network, no decoder, no comrade-only shortcuts. */
+    public boolean localVm;
     private com.limelight.ui.AnchorDragGestureRecognizer anchorDragRecognizer;
     private SpinnerDialog spinner;
     private boolean displayedFailureDialog = false;
@@ -401,6 +405,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                         + prefConfig.width + "x" + prefConfig.height);
             }
         }
+        localVm = LocalVm.UUID.equalsIgnoreCase(pcUuid);
+        if (localVm) {
+            // the VM draws straight into the SurfaceView, in the size of its display
+            prefConfig.width = VmConnection.W;
+            prefConfig.height = VmConnection.H;
+            prefConfig.fps = 60;
+            prefConfig.renderMode = 0;
+            prefConfig.autoInvertVideoResolution = false;
+            prefConfig.enableHdr = false;
+            prefConfig.enablePerfOverlay = false;
+            prefConfig.preventPacketLoss = false;
+        }
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         if (prefConfig.fullScreen) {
@@ -598,7 +614,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         // Warn the user if they're on a metered connection
         ConnectivityManager connMgr = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-        boolean isMetered = connMgr.isActiveNetworkMetered();
+        boolean isMetered = !localVm && connMgr.isActiveNetworkMetered();
         if (isMetered) {
             displayTransientMessage(getResources().getString(R.string.conn_metered));
         }
@@ -882,7 +898,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 .build();
 
         // Initialize the connection
-        conn = new NvConnection(getApplicationContext(),
+        conn = localVm
+                ? new VmConnection(getApplicationContext(), config, PlatformBinding.getCryptoProvider(this),
+                        () -> streamContainer.getSurface())
+                : new NvConnection(getApplicationContext(),
                 new ComputerDetails.AddressTuple(host, port),
                 httpsPort, uniqueId, config,
                 PlatformBinding.getCryptoProvider(this), serverCert);
@@ -1069,6 +1088,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     // paths stay in sync rather than duplicating the relay sequence.
     public void openPixelMenu() {
         if (conn == null) return;
+        if (localVm) {                                    // Fedora: the Meta key alone = Plasma's own home / launcher
+            conn.sendKeyboardInput(VK_LWIN, com.limelight.nvstream.input.KeyboardPacket.KEY_DOWN, (byte) 0, (byte) 0);
+            conn.sendKeyboardInput(VK_LWIN, com.limelight.nvstream.input.KeyboardPacket.KEY_UP, (byte) 0, (byte) 0);
+            return;
+        }
         // Explicit real down/up events for each modifier, held across the M keystroke --
         // NOT the single-event modifier-byte parameter. Confirmed live 2026-08-30: the
         // modifier byte alone (one sendKeyboardInput call, CTRL|META in the modifier
@@ -1093,7 +1117,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     // openPixelMenu() above -- VK_N is 0x4E, an otherwise-unused chord.
     private static final short VK_N = 0x4E;
     public void switchWorkspace() {
-        if (conn == null) return;
+        if (conn == null || localVm) return;
         byte noModifier = (byte) 0;
         conn.sendKeyboardInput(VK_LWIN, com.limelight.nvstream.input.KeyboardPacket.KEY_DOWN, noModifier, (byte) 0);
         conn.sendKeyboardInput((short) com.limelight.binding.input.KeyboardTranslator.VK_LCONTROL,
@@ -1160,6 +1184,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     private RemoteViews streamControlViews() {
         RemoteViews v = new RemoteViews(getPackageName(), R.layout.notification_stream_controls);
+        if (localVm) {                                    // these four only mean something to comrade
+            for (int id : new int[]{R.id.sc_spacer, R.id.sc_upload, R.id.sc_fetch, R.id.sc_video}) v.setViewVisibility(id, View.GONE);
+        }
         for (int i = 0; i < STREAM_CTRL_VIEWS.length; i++) {
             Intent intent = new Intent(STREAM_CTRL_ACTION).setPackage(getPackageName()).putExtra(STREAM_CTRL_EXTRA, i);
             v.setOnClickPendingIntent(STREAM_CTRL_VIEWS[i], PendingIntent.getBroadcast(this, i, intent,
@@ -1257,7 +1284,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // padding left for the keyboard) don't need the host to also carve out its own
         // i3 spacer -- that just eats a second helping of vertical space on top of what
         // the client already reserved. Let those profiles opt out entirely.
-        if (prefConfig.suppressImeSpacer) {
+        if (localVm || prefConfig.suppressImeSpacer) {
             return;
         }
 
@@ -2478,8 +2505,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (keyCode != KeyEvent.KEYCODE_VOLUME_DOWN && keyCode != KeyEvent.KEYCODE_VOLUME_UP) {
             return false;
         }
-        if (!connected || conn == null) {
-            return false;   // not streaming yet: leave the keys to Android
+        if (!connected || conn == null || (localVm && keyCode == KeyEvent.KEYCODE_VOLUME_UP)) {
+            return false;   // not streaming yet (or vol-up = a comrade shortcut): leave the keys to Android
         }
         if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
             if (down && event.getRepeatCount() == 0) {
@@ -2791,6 +2818,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public boolean sendClipboard(boolean force) {
+        if (localVm) return false;                        // not wired to the VM yet
         if (httpConn == null) {
             LimeLog.warning("httpConn not ready, cannot send clipboard!");
             return false;
@@ -2826,6 +2854,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public boolean getClipboard(int delay) {
+        if (localVm) return false;
         if (httpConn == null) {
             LimeLog.warning("httpConn not ready, cannot get clipboard!");
             return false;

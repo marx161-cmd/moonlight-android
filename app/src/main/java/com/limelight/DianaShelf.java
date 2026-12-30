@@ -36,7 +36,6 @@ import com.limelight.binding.input.KeyboardTranslator;
 
 import java.util.ArrayList;
 
-import com.limelight.vm.VmActivity;
 
 /**
  * DIANA SHELF (2026-12-25, SHELF_STATE.md in the project root). A pull-out panel from the right edge, a real overlay
@@ -222,24 +221,15 @@ public final class DianaShelf {
             return;
         }
         content.removeAllViews();
-        // The Fedora VM's screen is in front: its controls, not those of a stream waiting in a small window
-        final VmActivity vm = VmActivity.front();
-        if (vm != null) {
-            live.setText("Fedora VM on this phone");
-            content.addView(section("fedora"));
-            content.addView(row("Disconnect", RED, false, () -> {
-                close();
-                vm.disconnect();
-            }));
-            return;
-        }
         final Game g = Game.shelfOwner();
         if (g == null || g.isFinishing()) {
             content.addView(label("no stream is running"));
             live.setText("no stream");
             return;
         }
-        live.setText(g.connected ? "stream running" : "stream connecting…");
+        final boolean vm = g.localVm;                     // Fedora on this phone: leave out what only comrade has
+        live.setText(vm ? (g.connected ? "Fedora VM on this phone" : "Fedora is starting…")
+                : g.connected ? "stream running" : "stream connecting…");
 
         // the stream notification's nine buttons, same order, same switch (Game.onStreamControl)
         content.addView(section("stream"));
@@ -247,18 +237,27 @@ public final class DianaShelf {
         stream(g, 1, "Special keys", true, false);
         stream(g, 2, "Perf overlay", true, false);
         stream(g, 3, "Disconnect (PiP)", false, true);
-        stream(g, 4, "KB spacer", true, false);
-        stream(g, 5, "Upload clip", false, false);
-        stream(g, 6, "Fetch clip", false, false);
+        if (!vm) {
+            stream(g, 4, "KB spacer", true, false);
+            stream(g, 5, "Upload clip", false, false);
+            stream(g, 6, "Fetch clip", false, false);
+        }
         stream(g, 7, "Rotate", false, true);
         boolean video = g.shelfToggleOn(8);
-        stream(g, 8, video ? "Video back" : "Video to phone", true, true);
+        if (!vm) {
+            stream(g, 8, video ? "Video back" : "Video to phone", true, true);
+        }
 
         // the i3 menu: what the menu entry / 4-finger tap does today (Super+Ctrl+M -> Pixel Menu on comrade)
-        content.addView(section("i3"));
-        content.addView(row("Pixel Menu", TEAL, false, () -> keys(g, g::openPixelMenu)));
-        content.addView(row("Next workspace", TEAL, false, () -> keys(g, g::switchWorkspace)));
-        content.addView(row("ALL: workspaces here", TEAL, false, g::shelfGatherHere));
+        if (vm) {
+            content.addView(section("fedora"));
+            content.addView(row("Plasma home", TEAL, false, () -> keys(g, g::openPixelMenu)));
+        } else {
+            content.addView(section("i3"));
+            content.addView(row("Pixel Menu", TEAL, false, () -> keys(g, g::openPixelMenu)));
+            content.addView(row("Next workspace", TEAL, false, () -> keys(g, g::switchWorkspace)));
+            content.addView(row("ALL: workspaces here", TEAL, false, g::shelfGatherHere));
+        }
 
         // the existing GameMenu points (each its existing Game method)
         content.addView(section("menu"));

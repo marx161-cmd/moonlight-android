@@ -208,16 +208,6 @@
                 <data android:scheme="art" />
             </intent-filter>
         </activity>
-        <!-- Picture of our own Fedora VM on this phone (no stream). Opened from the "Fedora" entry in the computer list. -->
-        <activity
-            android:name=".vm.VmActivity"
-            android:exported="false"
-            android:label="Fedora"
-            android:launchMode="singleTask"
-            android:taskAffinity="com.limelight.vm"
-            android:resizeableActivity="true"
-            android:theme="@android:style/Theme.Black.NoTitleBar"
-            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection|density" />
         <activity
             android:name=".Game"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"

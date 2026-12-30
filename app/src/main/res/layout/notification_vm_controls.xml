@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 2026-12-30: controls of the Fedora VM's screen (vm/VmActivity), same look as notification_stream_controls. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:padding="4dp">
-    <Button android:id="@+id/vm_disconnect" style="@style/IslandButton" android:text="Disconnect"/>
-</LinearLayout>

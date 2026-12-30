@@ -315,7 +315,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         // ~/builds/android/kiosk-gestures/scope.md. This manual entry uses the exact
         // same relay (Game.openPixelMenu()), confirmed working end-to-end live, so the
         // Pixel menu is reachable without the i3 bar this session removed.
-        options.add(new MenuOption("Pixel Menu", game::openPixelMenu));
+        options.add(new MenuOption(game.localVm ? "Plasma home" : "Pixel Menu", game::openPixelMenu));
 
         options.add(new MenuOption(getString(R.string.game_menu_quit_session), game::quit));
 

@@ -24,7 +24,6 @@ import com.limelight.preferences.StreamSettings;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.ui.AdapterFragment;
 import com.limelight.vm.LocalVm;
-import com.limelight.vm.VmActivity;
 import com.limelight.ui.AdapterFragmentCallbacks;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
@@ -720,7 +719,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
     private void doAppList(ComputerDetails computer, boolean newlyPaired, boolean showHiddenGames) {
         if (LocalVm.is(computer)) {
-            startActivity(new Intent(this, VmActivity.class));
+            startActivity(LocalVm.intent(this));
             return;
         }
         if (computer.state == ComputerDetails.State.OFFLINE) {
